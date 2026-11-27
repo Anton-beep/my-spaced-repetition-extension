@@ -1,5 +1,6 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TAbstractFile, TFile, TFolder } from 'obsidian';
+import { App, Notice, parseLinktext, Plugin, PluginSettingTab, Setting, TAbstractFile, TFile, TFolder } from 'obsidian';
 import isSubPath from './utils/isSubPath';
+import getDependencyLinkpaths from './utils/getDependencyLinkpaths';
 import matter from "gray-matter";
 
 interface MyPluginSettings {
@@ -46,16 +47,14 @@ export default class MyPlugin extends Plugin {
 
 		const cache = this.app.metadataCache.getFileCache(file)
 
-		if (!cache) {
-			return 1
-		}
+		// getFirstLinkpathDest needs the path portion only, so "Parent#Heading" and "Parent#^block" resolve too
+		const resolveLinkpath = (linktext: string) =>
+			this.app.metadataCache.getFirstLinkpathDest(parseLinktext(linktext).path, file.path)
 
-		if (!cache.links) {
-			return 1
-		}
+		const dependencyLinkpaths = getDependencyLinkpaths(cache, resolveLinkpath)
 
-		const depths = cache.links.map((k) => {
-			const f = this.app.metadataCache.getFirstLinkpathDest(k.link, file.path)
+		const depths = dependencyLinkpaths.map((linkpath) => {
+			const f = resolveLinkpath(linkpath)
 			if (!(f instanceof TFile)) {
 				return 0
 			}
